@@ -15,6 +15,18 @@ from pathlib import Path
 
 import requests
 
+# Sul PC le chiavi stanno in chiavi.txt (righe NOME=valore), mai su GitHub.
+_CHIAVI = Path(__file__).with_name("chiavi.txt")
+if _CHIAVI.exists():
+    for _riga in _CHIAVI.read_text(encoding="utf-8").splitlines():
+        if "=" in _riga and not _riga.strip().startswith("#"):
+            _k, _v = _riga.split("=", 1)
+            if _v.strip():
+                os.environ.setdefault(_k.strip(), _v.strip())
+
+# Quali siti controllare: "vinted,subito" (default), "subito" su GitHub, "vinted" sul PC
+SITI = os.getenv("SITI", "vinted,subito").lower()
+
 # ------------------------------------------------------------------
 # IMPOSTAZIONI (cambiale qui)
 # ------------------------------------------------------------------
@@ -70,7 +82,7 @@ SUBITO_REGIONI = ["emilia-romagna", "lombardia"]
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 VOTO_MINIMO_AI = 6        # da 0 a 10
 
-FILE_VISTI = Path(__file__).with_name("seen.json")
+FILE_VISTI = Path(__file__).with_name(os.getenv("FILE_VISTI", "seen.json"))
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
@@ -457,7 +469,8 @@ def main():
     if os.getenv("TELEGRAM_TOKEN") and not os.getenv("TELEGRAM_CHAT_ID") and not FILE_CHAT.exists():
         manda_telegram("✅ Agente PS5 collegato a Telegram. Da ora ti scrivo qui le offerte buone.")
 
-    annunci = cerca_vinted() + cerca_subito()
+    annunci = ((cerca_vinted() if "vinted" in SITI else [])
+               + (cerca_subito() if "subito" in SITI else []))
     print(f"Trovati {len(annunci)} annunci")
 
     inviati = 0
