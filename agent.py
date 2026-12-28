@@ -361,7 +361,11 @@ def trova_chat_id(token):
         return FILE_CHAT.read_text().strip()
     try:
         r = requests.get(f"https://api.telegram.org/bot{token}/getUpdates", timeout=20)
-        for upd in r.json().get("result", []):
+        dati = r.json()
+        if not dati.get("ok"):
+            print("Telegram rifiuta il token:", dati.get("description"))
+            return None
+        for upd in dati.get("result", []):
             chat = (upd.get("message") or {}).get("chat") or {}
             if chat.get("type") == "private" and chat.get("id"):
                 FILE_CHAT.write_text(str(chat["id"]))
@@ -448,6 +452,10 @@ def main():
     visti = carica_visti()
     primo_avvio = visti is None
     visti = visti or set()
+
+    # primo collegamento a Telegram: manda un messaggio di prova
+    if os.getenv("TELEGRAM_TOKEN") and not os.getenv("TELEGRAM_CHAT_ID") and not FILE_CHAT.exists():
+        manda_telegram("✅ Agente PS5 collegato a Telegram. Da ora ti scrivo qui le offerte buone.")
 
     annunci = cerca_vinted() + cerca_subito()
     print(f"Trovati {len(annunci)} annunci")
