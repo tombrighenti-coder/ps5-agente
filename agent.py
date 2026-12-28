@@ -351,9 +351,31 @@ def valuta_ai(a):
 # ------------------------------------------------------------------
 # Telegram
 # ------------------------------------------------------------------
+FILE_CHAT = Path(__file__).with_name("chat_id.txt")
+
+
+def trova_chat_id(token):
+    """Se TELEGRAM_CHAT_ID non è impostato, lo ricava dal primo messaggio
+    privato ricevuto dal bot (basta scrivergli /start) e lo salva."""
+    if FILE_CHAT.exists() and FILE_CHAT.read_text().strip():
+        return FILE_CHAT.read_text().strip()
+    try:
+        r = requests.get(f"https://api.telegram.org/bot{token}/getUpdates", timeout=20)
+        for upd in r.json().get("result", []):
+            chat = (upd.get("message") or {}).get("chat") or {}
+            if chat.get("type") == "private" and chat.get("id"):
+                FILE_CHAT.write_text(str(chat["id"]))
+                print("Chat Telegram trovata e salvata")
+                return str(chat["id"])
+    except (requests.RequestException, ValueError) as e:
+        print("Errore Telegram:", e)
+    print("Nessuna chat trovata: scrivi /start al bot su Telegram")
+    return None
+
+
 def manda_telegram(testo):
     token = os.getenv("TELEGRAM_TOKEN")
-    chat = os.getenv("TELEGRAM_CHAT_ID")
+    chat = os.getenv("TELEGRAM_CHAT_ID") or (trova_chat_id(token) if token else None)
     if not token or not chat:
         print("[Telegram non configurato]\n" + testo)
         return

@@ -27,7 +27,7 @@ e ti scrive su Telegram solo quando trova qualcosa di buono. Tutto gratis.
 ## 4. Inserisci le chiavi segrete
 Nel repository: **Settings → Secrets and variables → Actions → New repository secret**:
 - `TELEGRAM_TOKEN` = token di BotFather
-- `TELEGRAM_CHAT_ID` = il tuo chat id
+- `TELEGRAM_CHAT_ID` = facoltativo: se manca, il bot lo trova da solo dal tuo /start
 - `GEMINI_API_KEY` = chiave Gemini (facoltativa)
 
 ## 5. Accendilo
