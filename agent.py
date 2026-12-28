@@ -187,6 +187,7 @@ def cerca_vinted():
                     "sito": "Vinted",
                     "titolo": it.get("title", ""),
                     "testo": f"{it.get('title', '')} {it.get('brand_title', '')} {it.get('status', '')}",
+                    "condizioni": it.get("status") or "",
                     "prezzo": prezzo,
                     "totale": totale,
                     "dove": (it.get("user") or {}).get("login", ""),
@@ -308,7 +309,7 @@ Testo: {testo}
 Prezzo: {prezzo} euro, totale stimato {totale:.0f} euro
 Luogo/venditore: {dove}
 
-Rispondi SOLO con JSON: {{"voto": 0-10, "digital": true/false/null, "truffa_probabile": true/false, "fuori_piattaforma": true/false, "controller": numero di controller inclusi, "motivo": "max 20 parole in italiano"}}"""
+Rispondi SOLO con JSON: {{"voto": 0-10, "digital": true/false/null, "truffa_probabile": true/false, "fuori_piattaforma": true/false, "controller": numero di controller inclusi, "modello": "Slim/Standard/Pro/non chiaro", "giochi": ["titoli dei giochi inclusi, vuoto se nessuno"], "condizioni": "nuova/come nuova/buone/usurata/non chiaro", "motivo": "max 20 parole in italiano"}}"""
 
 
 def parti_foto(a, massimo=4):
@@ -363,14 +364,55 @@ def manda_telegram(testo):
     )
 
 
+NUM_PAROLE = {"un": 1, "uno": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5,
+              "sei": 6, "sette": 7, "otto": 8, "nove": 9, "dieci": 10}
+
+
+def lettore_disco(testo, ai):
+    """'sì', 'no' o 'non specificato'."""
+    if ai and ai.get("digital") is True:
+        return "no (Digital)"
+    if ai and ai.get("digital") is False:
+        return "sì"
+    t = testo.lower()
+    if re.search(r"lettore|disco|disc\b|standard edition|blu.?ray|fisic", t):
+        return "sì"
+    return "non specificato"
+
+
+def giochi_inclusi(testo, ai):
+    """Testo breve sui giochi inclusi."""
+    if ai and isinstance(ai.get("giochi"), list) and ai["giochi"]:
+        titoli = [str(g) for g in ai["giochi"]][:6]
+        return f"{len(ai['giochi'])} ({', '.join(titoli)})"
+    t = testo.lower()
+    m = re.search(r"(\d+|" + "|".join(NUM_PAROLE) + r")\s+(giochi|game|videogiochi)", t)
+    if m:
+        n = m.group(1)
+        return str(NUM_PAROLE.get(n, n))
+    if re.search(r"\bcon (il )?gioco\b|\bgioco incluso\b|\+ ?gioco\b", t):
+        return "1"
+    return "nessuno indicato"
+
+
 def messaggio(a, ai):
+    testo = a.get("testo", "")
+    modello = (ai or {}).get("modello") or ""
+    condizioni = (ai or {}).get("condizioni") or a.get("condizioni") or "non indicate"
     righe = [
         f"🎮 {a['titolo']}",
-        f"{a['sito']} · {a['prezzo']:.0f} € (totale stimato {a['totale']:.0f} €)",
+        f"💶 {a['prezzo']:.0f} € (totale stimato {a['totale']:.0f} €) · {a['sito']}",
+        f"💿 Lettore disco: {lettore_disco(testo, ai)}"
+        + (f" · Modello: {modello}" if modello and modello != "non chiaro" else ""),
         f"🕹️ Controller: {a.get('controller', '?')}",
+        f"🎲 Giochi: {giochi_inclusi(testo, ai)}",
+        f"✨ Condizioni: {condizioni}",
     ]
     if a["dove"]:
         righe.append(f"📍 {a['dove']}")
+    descr = testo[len(a['titolo']):].strip()
+    if descr:
+        righe.append(f"📝 {descr[:220]}{'…' if len(descr) > 220 else ''}")
     if ai:
         righe.append(f"🤖 Voto {ai.get('voto')}/10 – {ai.get('motivo', '')}")
     righe.append(a["link"])
